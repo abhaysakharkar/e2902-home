@@ -37,7 +37,7 @@ export function buildHome(scene, lib, opt = {}) {
     marble:  lib.pbr('marble_01', 1.6, { roughness: 0.35, envMapIntensity: 0.9 }),
     oak:     lib.pbr('oak_wood_planks', 1.8, { color: 0xe4e2e2 }),
     deck:    lib.pbr('oak_wood_planks', 1.4, { color: 0xa9927e }),
-    walnut:  lib.pbr('natural_walnut_veneer', 1.1, { img: { color: 0x987a6c, roughness: 0.55, roughnessMap: null, metalnessMap: null } }),
+    walnut:  lib.pbr('natural_walnut_veneer', 1.1, { img: { color: 0x8f7a6e, roughness: 0.55, roughnessMap: null, metalnessMap: null } }),
     walnutL: lib.pbr('natural_walnut_veneer', 1.1, { color: 0xd8c0a4, img: { color: 0xfff6ee, roughness: 0.6, roughnessMap: null, metalnessMap: null } }),
     linen:   lib.pbr('rough_linen', 0.5, { noMap: true, color: 0xe8e1d4 }),
     linenG:  lib.pbr('rough_linen', 0.5, { noMap: true, color: 0xa39c90 }),
@@ -834,7 +834,7 @@ export function buildWorld(scene, lib, M) {
   }
   const trees = new THREE.InstancedMesh(treeGeo, out(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 })), 900);
   const o = new THREE.Object3D(), tc = new THREE.Color();
-  const greens = [0x56703f, 0x4b6638, 0x667c44, 0x5d7346, 0x45603a, 0x71814a];
+  const greens = [0x3e5a2c, 0x35502a, 0x4a6332, 0x435d30, 0x2f4826, 0x526a36];
   for (let i = 0, cx = 0, cz = 0; i < 900; i++) {
     if (i % 6 === 0) { const a = rnd() * PIv * 2, r = 50 + rnd() * 700; cx = 7 + Math.cos(a) * r; cz = 5 + Math.sin(a) * r; }
     o.position.set(cx + (rnd() - 0.5) * 22, -27 + 2.4 + rnd() * 2, cz + (rnd() - 0.5) * 22);

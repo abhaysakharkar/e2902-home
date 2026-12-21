@@ -329,10 +329,11 @@ function frame(time) {
   lenis && lenis.raf(time);
   tNow = readT();
   // Nothing moves unless the page scrolls, so a still page costs nothing to keep open.
-  if (dirty || Math.abs(tNow - tDrawn) > 1e-7) {
-    uNow = tToU(tNow);
-    applyU(uNow);
-    ui(tNow, uNow);
+  uNow = tToU(tNow);
+  const draw = dirty || Math.abs(tNow - tDrawn) > 1e-7;
+  if (draw) applyU(uNow);
+  ui(tNow, uNow);   // cheap, and keeps the overlays right while the intro animations run
+  if (draw) {
     renderer.render(scene, camera);
     res.drawn(time);
     tDrawn = tNow; dirty = false;
