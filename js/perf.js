@@ -3,7 +3,8 @@
 // there is plenty of headroom. Only frames that were actually drawn back to back count.
 // degrade: cheaper settings to try, in order, before the resolution drops (for example ambient
 // occlusion only on still views).
-export function adaptiveResolution(renderer, { max, min = 0.85, onChange, degrade = [] } = {}) {
+// promote: a richer setting to switch on once frames run very fast (for example AO on every frame).
+export function adaptiveResolution(renderer, { max, min = 0.85, onChange, degrade = [], promote = null } = {}) {
   degrade = degrade.slice();
   let top = max ?? renderer.getPixelRatio();
   let ratio = renderer.getPixelRatio();
@@ -25,6 +26,7 @@ export function adaptiveResolution(renderer, { max, min = 0.85, onChange, degrad
       times.length = 0;
       let next = ratio;
       if (med > 30 && degrade.length) { degrade.shift()(); calm = 0; return; }
+      if (med < 11 && promote) { promote(); promote = null; return; }
       if (med > 30 && ratio > min) { top = ratio - 0.25; next = Math.max(min, top); calm = 0; }   // a level that ran slow isn't tried again
       else if (med < 17.5 && ratio < top && ++calm >= 4) { next = Math.min(top, ratio + 0.25); calm = 0; }
       if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); onChange && onChange(ratio); }

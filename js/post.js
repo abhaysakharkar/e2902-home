@@ -40,7 +40,7 @@ export function makePost(renderer, scene, camera, opt = {}) {
   //   still:  only once the view has stopped moving, faded in over a few frames. Moving frames stay
   //           smooth on modest laptops, and every pause shows the full-quality picture.
   const strength = gtao.blendIntensity;
-  let mode = opt.aoMode || 'always', still = 0, fade = 1;
+  let mode = opt.aoMode || 'still', still = 0, fade = 0;   // start cautious; js/perf.js promotes fast machines
   const lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4();
   return {
     composer, gtao, bloom, renderPass,

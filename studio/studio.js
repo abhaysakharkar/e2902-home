@@ -944,7 +944,7 @@ queueHours();
 last = snapshot();
 syncUndoButtons();
 
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => resize(), degrade: [() => post.setAOMode('still')] });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => resize(), degrade: [() => post.setAOMode('still')], promote: () => post.setAOMode('always') });
 function frame(time) {
   controls.update();
   tools.update();

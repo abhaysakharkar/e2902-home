@@ -325,7 +325,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => { post.resize(); redraw(); }, degrade: [() => post.setAOMode('still')] });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => { post.resize(); redraw(); }, degrade: [() => post.setAOMode('still')], promote: () => post.setAOMode('always') });
 const shadows = shadowWatcher(renderer, scene);
 let tDrawn = -1, refining = false;
 function frame(time) {

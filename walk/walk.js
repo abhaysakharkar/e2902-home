@@ -642,7 +642,7 @@ function frame(time, xrFrame) {
   composer.render();
   if (q.moving) res.drawn(time); else res.skip();   // only frames in motion say how fast the machine is
 }
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => post.resize(), degrade: [() => post.setAOMode('still')] });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => post.resize(), degrade: [() => post.setAOMode('still')], promote: () => post.setAOMode('always') });
 const shadows = shadowWatcher(renderer, scene);
 
 addEventListener('resize', () => {
