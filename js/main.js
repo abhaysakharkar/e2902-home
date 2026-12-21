@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { SHOTS, ROOMS, LABELS, FILES, SPOTS, LAYOUTS, H, CUT, CEIL } from './plan.js';
 import { applyChoices, choose, loadChoices, LETTERS } from './layouts.js';
-import { RevealMap, U, makeLibrary, reveal } from './materials.js';
+import { RevealMap, U, makeLibrary, reveal, setScreenColorMapping } from './materials.js';
+import { makePost, beforeToneMapping } from './post.js';
 import { buildHome, buildWorld } from './build.js';
 import { loadDesign, applyDesign, onDesignChange } from './design.js';
+import { adaptiveResolution, shadowWatcher } from './perf.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -16,9 +18,9 @@ const lerp = (a, b, k) => a + (b - a) * k;
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 scrollTo(0, 0);
 const canvas = $('#gl');
-const gl2 = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+const gl2 = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });   // js/post.js antialiases
 if (!gl2) { $('#nogl').hidden = false; $('#loader').remove(); throw new Error('WebGL2 unavailable'); }
-const renderer = new THREE.WebGLRenderer({ canvas, context: gl2, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, context: gl2 });
 const mobile = matchMedia('(max-width: 760px)').matches;
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
@@ -27,9 +29,16 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Frames are only drawn when the view changes, and the sun's shadow map only when something that casts
+// a shadow changes (walls rising, the door, a furniture layout). See js/perf.js.
+let dirty = true;
+const redraw = () => { dirty = true; };
 
+// The picture is tone-mapped at the very end (js/post.js), so the paper, ink and page colours are fed in
+// already "un-tone-mapped" and still land on screen exactly as drawn.
+setScreenColorMapping((c) => beforeToneMapping(c, renderer.toneMappingExposure));
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xefebe2);
+scene.background = beforeToneMapping(new THREE.Color().setRGB(0xef / 255, 0xeb / 255, 0xe2 / 255, THREE.LinearSRGBColorSpace), renderer.toneMappingExposure);
 scene.fog = new THREE.Fog(0xd6d9d8, 160, 2200);
 const camera = new THREE.PerspectiveCamera(10, innerWidth / innerHeight, 0.04, 9000);
 
@@ -44,7 +53,7 @@ const home = buildHome(scene, lib);
 const world = buildWorld(scene, lib, home.M);
 applyChoices(home);
 applyDesign(home, loadDesign());   // materials and moved furniture from the studio
-onDesignChange(() => { applyChoices(home); applyDesign(home, loadDesign()); });
+onDesignChange(() => { applyChoices(home); applyDesign(home, loadDesign()); redraw(); });
 
 // Furniture ink lines are skipped once their room is fully revealed.
 scene.updateMatrixWorld(true);
@@ -65,9 +74,12 @@ new RGBELoader(manager).load('assets/sky/qwantani_late_afternoon_puresky_1k.hdr'
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();
+  dirty = true;
 });
 
 // Late afternoon sun from the west-north-west, coming in through the north glazing.
+const post = makePost(renderer, scene, camera, { aoRadius: 0.5, aoStrength: 0.9 });
+
 const sun = new THREE.DirectionalLight(0xffd3a1, 3.4);
 sun.position.set(7.1 - 24, 11, 5 - 13);
 sun.target.position.set(7.1, 0, 5);
@@ -236,7 +248,7 @@ function fillLayouts(k) {
   const el = card.querySelector('.card__lay');
   const cur = loadChoices()[k] | 0;
   el.innerHTML = `<span>Layout</span>` + LAYOUTS[k].map((label, i) => `<button class="${i === cur ? 'on' : ''}" data-i="${i}" title="${label}"><i>${LETTERS[i]}</i>${label}</button>`).join('');
-  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { choose(home, k, +b.dataset.i); fillLayouts(k); }));
+  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { choose(home, k, +b.dataset.i); fillLayouts(k); redraw(); }));
 }
 
 let lenis;
@@ -304,6 +316,8 @@ function readT() { return clamp((lenis ? lenis.scroll : scrollY) / trackLen()); 
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
+  post.resize();
+  redraw();
   camera.aspect = innerWidth / innerHeight;
   layout();
   buildRuler();
@@ -311,13 +325,25 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => { post.resize(); redraw(); }, degrade: [() => post.setAOMode('still')], promote: () => post.setAOMode('always') });
+const shadows = shadowWatcher(renderer, scene);
+let tDrawn = -1, refining = false;
 function frame(time) {
   lenis && lenis.raf(time);
   tNow = readT();
+  // Nothing moves unless the page scrolls, so a still page costs nothing to keep open.
   uNow = tToU(tNow);
-  applyU(uNow);
-  ui(tNow, uNow);
-  renderer.render(scene, camera);
+  let draw = dirty || shadows.pending || refining || Math.abs(tNow - tDrawn) > 1e-7;
+  if (draw) applyU(uNow);
+  ui(tNow, uNow);   // cheap, and keeps the overlays right while the intro animations run
+  if (draw) {
+    shadows.check();
+    const q = post.update();
+    refining = q.refining || (q.moving && post.aoMode === 'still');   // keep going until the AO has faded in
+    post.render();
+    if (q.moving) res.drawn(time); else res.skip();   // only frames in motion say how fast the machine is
+    tDrawn = tNow; dirty = false;
+  } else res.skip();
   requestAnimationFrame(frame);
 }
 
@@ -359,4 +385,4 @@ if (qu !== null) {
     requestAnimationFrame(() => (lenis ? lenis.scrollTo(lo * trackLen(), { immediate: true }) : scrollTo(0, lo * trackLen())));
   })(manager.onLoad);
 }
-window.__walk = { setT: (t) => (lenis ? lenis.scrollTo(t * trackLen(), { immediate: true }) : scrollTo(0, t * trackLen())), tToU: (t) => tToU(t), get u() { return uNow; }, camera, renderer, scene };
+window.__walk = { setT: (t) => (lenis ? lenis.scrollTo(t * trackLen(), { immediate: true }) : scrollTo(0, t * trackLen())), tToU: (t) => tToU(t), get u() { return uNow; }, camera, renderer, scene, post };

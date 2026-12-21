@@ -30,13 +30,15 @@ export function buildHome(scene, lib, opt = {}) {
 
   // ---------------------------------------------------------------- materials
   const M = {
-    wall:    lib.pbr('white_stucco', 3.0, { color: 0xf3efe7, normalScale: 0.18 }),
+    // img: settings only for the photo-scanned textures (scroll page). With the scans, walls read as smooth
+    // emulsion paint (a faint plaster texture in the normals only) and the walnut scan is tinted to real walnut.
+    wall:    lib.pbr('white_stucco', 3.0, { color: 0xf3efe7, normalScale: 0.18, img: { noMap: true, noAO: true, color: 0xf1ede5, normalScale: 0.06, roughness: 0.92, roughnessMap: null, metalnessMap: null } }),
     paint:   lib.solid({ color: 0xf4f1eb, roughness: 0.92 }),
     marble:  lib.pbr('marble_01', 1.6, { roughness: 0.35, envMapIntensity: 0.9 }),
     oak:     lib.pbr('oak_wood_planks', 1.8, { color: 0xe4e2e2 }),
     deck:    lib.pbr('oak_wood_planks', 1.4, { color: 0xa9927e }),
-    walnut:  lib.pbr('natural_walnut_veneer', 1.1, {}),
-    walnutL: lib.pbr('natural_walnut_veneer', 1.1, { color: 0xd8c0a4 }),
+    walnut:  lib.pbr('natural_walnut_veneer', 1.1, { img: { color: 0x8f7a6e, roughness: 0.55, roughnessMap: null, metalnessMap: null } }),
+    walnutL: lib.pbr('natural_walnut_veneer', 1.1, { color: 0xd8c0a4, img: { color: 0xfff6ee, roughness: 0.6, roughnessMap: null, metalnessMap: null } }),
     linen:   lib.pbr('rough_linen', 0.5, { noMap: true, color: 0xe8e1d4 }),
     linenG:  lib.pbr('rough_linen', 0.5, { noMap: true, color: 0xa39c90 }),
     linenS:  lib.pbr('rough_linen', 0.5, { noMap: true, color: 0x93a08a }),
@@ -761,7 +763,7 @@ export function buildHome(scene, lib, opt = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Outside: the tower we live in, the city of Kharadi below, hills on the horizon.
+// Outside: the tower we live in, the city below, hills on the horizon.
 // ---------------------------------------------------------------------------
 export function buildWorld(scene, lib, M) {
   const PIv = Math.PI;
@@ -822,15 +824,23 @@ export function buildWorld(scene, lib, M) {
   const merged = mergeBoxes(parts);
   const city = new THREE.Mesh(merged, out(new THREE.MeshStandardMaterial({ map: cityTex, roughness: 0.85, envMapIntensity: 0.9, emissiveMap: cityGlow, emissive: 0xffffff, emissiveIntensity: 0 })));
   city.receiveShadow = false; scene.add(city);
-  // Trees as scattered blobs.
-  const treeGeo = new THREE.IcosahedronGeometry(1, 0);
-  const trees = new THREE.InstancedMesh(treeGeo, out(new THREE.MeshStandardMaterial({ color: 0x5d7346, roughness: 0.9, flatShading: true })), 900);
-  const o = new THREE.Object3D();
-  for (let i = 0; i < 900; i++) {
-    const a = rnd() * PIv * 2, r = 50 + rnd() * 700;
-    o.position.set(7 + Math.cos(a) * r, -27 + 2 + rnd() * 2, 5 + Math.sin(a) * r);
-    const s = 2.5 + rnd() * 3.5; o.scale.set(s, s * 1.1, s); o.rotation.set(rnd(), rnd(), 0); o.updateMatrix();
+  // Trees: soft, rounded canopies in a few greens, grouped in clumps the way street trees grow.
+  const treeGeo = new THREE.IcosahedronGeometry(1, 2);
+  {
+    // Lumpy canopy: push vertices in and out a little so no two read as perfect spheres.
+    const p = treeGeo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.12 * Math.sin(v.x * 5.1) * Math.cos(v.y * 4.3 + v.z * 3.7); p.setXYZ(i, v.x * k, v.y * k * 0.85, v.z * k); }
+    treeGeo.computeVertexNormals();
+  }
+  const trees = new THREE.InstancedMesh(treeGeo, out(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 })), 900);
+  const o = new THREE.Object3D(), tc = new THREE.Color();
+  const greens = [0x3e5a2c, 0x35502a, 0x4a6332, 0x435d30, 0x2f4826, 0x526a36];
+  for (let i = 0, cx = 0, cz = 0; i < 900; i++) {
+    if (i % 6 === 0) { const a = rnd() * PIv * 2, r = 50 + rnd() * 700; cx = 7 + Math.cos(a) * r; cz = 5 + Math.sin(a) * r; }
+    o.position.set(cx + (rnd() - 0.5) * 22, -27 + 2.4 + rnd() * 2, cz + (rnd() - 0.5) * 22);
+    const s = 2.5 + rnd() * 3.5; o.scale.set(s, s * (0.9 + rnd() * 0.4), s); o.rotation.set(0, rnd() * 6.28, 0); o.updateMatrix();
     trees.setMatrixAt(i, o.matrix);
+    trees.setColorAt(i, tc.setHex(greens[(rnd() * greens.length) | 0]));
   }
   scene.add(trees);
   // Ground.

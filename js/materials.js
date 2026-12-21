@@ -20,6 +20,16 @@ export const U = {
   uLineFade: { value: 0 },
 };
 
+// Paper, gold and ink are given as on-screen colours. A page that tone-maps after rendering (through
+// js/post.js) passes a function that turns an on-screen colour into the value to render.
+const PAPER = U.uPaper.value.clone(), GOLD = U.uGold.value.clone();
+let screenColor = (c) => c;
+export function setScreenColorMapping(fn) {
+  screenColor = fn;
+  U.uPaper.value.copy(fn(PAPER.clone()));
+  U.uGold.value.copy(fn(GOLD.clone()));
+}
+
 export class RevealMap {
   constructor() {
     this.w = Math.round(SIZE.x / RES);
@@ -150,7 +160,7 @@ export function reveal(mat, opt = {}) {
 // Ink lines: the drawing. They fade out where the room has been revealed.
 export function lineMaterial(color, opacity) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } },
+    uniforms: { ...U, uColor: { value: screenColor(new THREE.Color(color)) }, uOpacity: { value: opacity } },
     vertexShader: `varying vec3 vRW;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vRW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: MASK_GLSL + `uniform vec3 uColor; uniform float uOpacity; uniform float uLineFade;
@@ -191,9 +201,9 @@ export function makeLibrary(manager, renderer) {
     const rep = 1 / tile;
     const c = (tx) => { const x = tx.clone(); x.repeat.set(rep, rep); x.needsUpdate = true; return x; };
     const arm = c(t.arm);
-    const { normalScale, noMap, ...rest } = params;
+    const { normalScale, noMap, noAO, img, ...rest } = { ...params, ...(params.img || {}) };
     const m = new THREE.MeshStandardMaterial({
-      map: noMap ? null : c(t.diff), normalMap: c(t.nor), roughnessMap: arm, metalnessMap: arm, aoMap: arm,
+      map: noMap ? null : c(t.diff), normalMap: c(t.nor), roughnessMap: arm, metalnessMap: arm, aoMap: noAO ? null : arm,
       metalness: 0, roughness: 1, envMapIntensity: 0.75, ...rest,
     });
     if (normalScale !== undefined) m.normalScale.set(normalScale, normalScale);

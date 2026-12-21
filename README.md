@@ -1,6 +1,6 @@
-# E2-902 · Home
+# Home
 
-A scroll-driven walk through flat E2-902 at Palladio Kharadi Central II, Pune. The page opens on the floor plan. When you scroll, the walls rise out of the drawing and the camera walks through eight rooms. Each room stays a line drawing until you get there, then the real materials sweep across it. At the end the camera rises back up to a full-colour plan.
+A scroll-driven walk through our flat. The page opens on the floor plan. When you scroll, the walls rise out of the drawing and the camera walks through eight rooms. Each room stays a line drawing until you get there, then the real materials sweep across it. At the end the camera rises back up to a full-colour plan.
 
 **Live:** https://abhaysakharkar.github.io/e2902-home/
 
@@ -55,7 +55,7 @@ WebXR only runs on secure (https) pages. The published site is https, so on a Qu
 
 ## Real sun and compare
 
-**Real sun** (`js/sun.js`): NOAA solar-position equations for Kharadi (18.55° N, 73.95° E, IST). North comes from the compass on the builder's drawings: 26.3° clockwise from the top of the sheet, so the sky deck faces roughly north-north-west.
+**Real sun** (`js/sun.js`): NOAA solar-position equations for the city (latitude and longitude rounded to the city on purpose), in IST. North comes from the compass on the builder's drawings: 26.3° clockwise from the top of the sheet, so the sky deck faces roughly north-north-west.
 - **Studio:**
   - a date picker with solstice/equinox chips, live sunrise and sunset times, and the sun's height and direction;
   - the day's sun path drawn as a dotted arc with hour labels, and a sun handle you can drag along it;
@@ -110,7 +110,7 @@ Then open http://localhost:8643, http://localhost:8643/walk/ or http://localhost
 
 The builder's and designer's original PDF drawings are not included in this repository; the measurements taken from them are in `js/plan.js` and `js/electrical-data.js`.
 
-- **Walls, doors and windows**: traced from the vector fills in the builder's dimension drawing (E2-02). The scale is 1.12 pt to the inch, so the model is the drawing at true size (about 14.2 × 10.1 m).
+- **Walls, doors and windows**: traced from the vector fills in the builder's dimension drawing. The scale is 1.12 pt to the inch, so the model is the drawing at true size (about 14.2 × 10.1 m).
 - **Kitchen and furniture**: from the customised layout (drawing no. 1, 06 Jan 2026) and the kitchen option 1 drawing. The store is merged into a U-shaped kitchen and the lobby opening is closed.
 - **The five change notes** show up as numbered red markers in the kitchen and living room, and are listed in the closing section.
 
@@ -122,12 +122,23 @@ The builder's and designer's original PDF drawings are not included in this repo
 | `js/materials.js` | The reveal map (paper → material sweep), the shader patch, ink lines, texture loading |
 | `js/build.js` | Walls, floors, doors, windows, furniture, and the city outside |
 | `js/main.js` | Renderer, lights, scroll → camera path, UI overlays |
+| `js/post.js` | The picture pipeline for all three pages: 4× antialiasing, ambient occlusion (GTAO), bloom, tone mapping |
+| `js/perf.js` | Keeps frames smooth: resolution and ambient occlusion adapt to the graphics, and sun shadows are only redrawn when something moves |
 | `css/style.css` | Page styling |
 | `assets/` | CC0 textures and sky from [Poly Haven](https://polyhaven.com) |
 
 To change the walk, edit `SHOTS` in `js/plan.js`. Each shot is a camera position, a look-at target and a field of view. `move` and `hold` set how much scrolling each part takes, and `stop` marks a room with a card.
 
 To check one camera pose, open `http://localhost:8643/?u=16`, where `u` is the shot index (16 is the kitchen).
+
+## Picture quality and speed
+
+- **Ambient occlusion:** soft shading where surfaces meet (room corners, under the sofa, round the bed), so furniture sits on the floor. On strong graphics it is on all the time. On modest laptops it fades in whenever the view stops moving, so scrolling and walking stay smooth and every pause shows the full-quality picture.
+- **Antialiasing:** 4× multisampling on all three pages, so edges, window frames and ink lines are clean.
+- **Smoothness:** the render resolution steps down a little if frames run slow and back up when there is headroom, never below one pixel per screen pixel. The scroll page draws nothing while it is still, and the sun's shadow map is redrawn only when a wall, door, piece of furniture or the sun moves.
+- **Materials:** walls read as smooth emulsion paint, and the walnut veneer scan is graded to real walnut (the original scan was grey).
+
+`?u=` and `window.__walk` (scroll), `window.__walk3d` (walk) and `window.__studio` expose `post` for checking: for example `__walk.post.setAOMode('always' | 'still' | 'off')`.
 
 ## Stack
 

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
-// Where the sun really is over E2-902.
-// Site: Palladio Kharadi Central II, Kharadi, Pune. North: the drawings' compass points 26.3° clockwise
+// Where the sun really is over the flat.
+// Site: latitude and longitude rounded to the city, so the page doesn't pin down the building
+// (the sun's position changes by well under a degree). North: the drawings' compass points 26.3° clockwise
 // from the top of the sheet (both the dimension drawing and the electrical layout agree).
-export const SITE = { lat: 18.5515, lon: 73.9476, tz: 5.5, north: 26.3 };
+export const SITE = { lat: 18.5, lon: 73.9, tz: 5.5, north: 26.3 };
 
 const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
 

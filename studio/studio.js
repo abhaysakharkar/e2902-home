@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OUTLINE, ROOMS, LAYOUTS, WALLS, OPENINGS, H, CEIL } from '../js/plan.js';
 import { U } from '../js/materials.js';
 import { buildHome } from '../js/build.js';
 import { makeProcLibrary } from '../walk/proctex.js';
+import { adaptiveResolution } from '../js/perf.js';
+import { makePost } from '../js/post.js';
 import { applyChoices, choose, loadChoices, LETTERS } from '../js/layouts.js';
 import { SWATCHES, BY_ID, SLOTS, PRESETS, swatchTextures, applySwatch } from './swatches.js';
 import { createTools } from '../js/tools.js';
@@ -50,7 +48,7 @@ function stage(scene) {
   scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(OUTLINE.map(([x, z]) => new THREE.Vector3(x, -0.26, z))), new THREE.LineBasicMaterial({ color: 0xc9995a })));
   const c = document.createElement('canvas'); c.width = 2048; c.height = 160;
   const cx = c.getContext('2d'); cx.fillStyle = 'rgba(201,153,90,0.85)'; cx.font = '500 92px Geist, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillText('E2-902  ·  PALLADIO KHARADI CENTRAL II', 1024, 84);
+  cx.fillText('CUSTOMISED LAYOUT  ·  3 BHK', 1024, 84);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const label = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.375), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
   label.position.set(6.4, -0.8, 10.102); scene.add(label);
@@ -224,11 +222,8 @@ let W = A;                 // the world the panels edit
 let comparing = false;
 
 // ------------------------------------------------------------------ post (single view)
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(A.scene, camera);
-composer.addPass(renderPass);
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.93));
-composer.addPass(new OutputPass());
+const post = makePost(renderer, A.scene, camera, { bloom: [0.35, 0.5, 0.93], aoRadius: 0.5, aoStrength: 0.85 });
+const composer = post.composer;
 
 // ------------------------------------------------------------------ camera
 const controls = new OrbitControls(camera, canvasEl);   // registered after our own pointerdown (see below)
@@ -574,19 +569,30 @@ function buildTags() {
 }
 const v3 = new THREE.Vector3();
 const hourLabels = $('#hourLabels');
+// Screen boxes of the panels, so floating labels never sit on top of them.
+const PANELS = ['.left', '.daylight', '.tools', '.palette', '.tl-card'];
+function panelBoxes() {
+  return PANELS.map((q) => document.querySelector(q)).filter(Boolean).map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+}
+const underPanel = (boxes, x, y, pad = 6) => boxes.some((r) => x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad);
 function placeOverlays() {
+  const boxes = document.body.classList.contains('clean') ? [] : panelBoxes();
   // Hour labels along the sun path.
   let html = '';
   if (!comparing && !document.body.classList.contains('clean') && W.beads) for (const [h, p] of W.beads) {
     v3.copy(p).project(camera);
     if (v3.z > 1) continue;
-    html += `<span style="transform:translate(${(v3.x * 0.5 + 0.5) * innerWidth}px,${(-v3.y * 0.5 + 0.5) * innerHeight - 14}px) translate(-50%,-100%)">${h}</span>`;
+    const x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight - 14;
+    if (underPanel(boxes, x, y - 8)) continue;
+    html += `<span style="transform:translate(${x}px,${y}px) translate(-50%,-100%)">${h}</span>`;
   }
   if (hourLabels._h !== html) { hourLabels.innerHTML = html; hourLabels._h = html; }
   if (comparing) return;
   const tags = [...tagsEl.children];
   const Wd = innerWidth, n = tags.length;
-  const left = Wd < 900 ? 16 : 360, right = Wd < 900 ? Wd - 16 : Wd - 300;
+  // Tags share the top row with the toolbar: keep them between the left panel and the toolbar.
+  const bar = $('.tools').getBoundingClientRect();
+  const left = Wd < 900 ? 16 : 360, right = Wd < 900 ? Wd - 16 : Math.min(Wd - 300, bar.left - 12);
   let lines = '';
   tags.forEach((t, i) => {
     const s = SLOTS.find((x) => x.key === t.dataset.k);
@@ -823,7 +829,7 @@ canvasEl.addEventListener('pointerleave', () => tip.classList.remove('on'));
 $('#bShot').addEventListener('click', () => {
   render();
   const a = document.createElement('a');
-  a.href = renderer.domElement.toDataURL('image/png'); a.download = comparing ? 'e2902-compare.png' : 'e2902-mood.png'; a.click();
+  a.href = renderer.domElement.toDataURL('image/png'); a.download = comparing ? 'home-compare.png' : 'home-mood.png'; a.click();
 });
 $('#bLink').addEventListener('click', async () => {
   writeHash();
@@ -845,7 +851,7 @@ $('#bRec').addEventListener('click', () => {
   const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
   const chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); a.download = 'e2902-orbit.webm'; a.click(); document.body.classList.remove('recording'); };
+  rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); a.download = 'home-orbit.webm'; a.click(); document.body.classList.remove('recording'); };
   document.body.classList.add('recording', 'clean');
   controls.autoRotate = true; controls.autoRotateSpeed = 7.5;
   rec.start();
@@ -886,14 +892,14 @@ addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------------ render
 function resize() {
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); post.resize();
   camera.aspect = (comparing ? innerWidth / 2 : innerWidth) / innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 function render() {
   if (!comparing) {
     renderer.setScissorTest(false);
-    renderPass.scene = A.scene;
+    post.setScene(A.scene);
     renderer.toneMappingExposure = A.exposure;
     composer.render();
     return;
@@ -938,15 +944,18 @@ queueHours();
 last = snapshot();
 syncUndoButtons();
 
-function frame() {
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => resize(), degrade: [() => post.setAOMode('still')], promote: () => post.setAOMode('always') });
+function frame(time) {
   controls.update();
   tools.update();
+  const q = post.update();
   render();
   placeOverlays();
+  if (document.body.classList.contains('recording') || !q.moving) res.skip(); else res.drawn(time);   // keep a recording's size steady
   requestAnimationFrame(frame);
 }
 renderer.compile(A.scene, camera);
 document.body.classList.add('ready');
 requestAnimationFrame(frame);
 setTimeout(renderThumbs, 400);
-window.__studio = { tools, get W() { return W; }, A, get B() { return B; }, setTime, setDate, enterCompare, exitCompare, camera, controls, pick, clusterOf, renderThumbs, computeHours };
+window.__studio = { post, tools, get W() { return W; }, A, get B() { return B; }, setTime, setDate, enterCompare, exitCompare, camera, controls, pick, clusterOf, renderThumbs, computeHours };
