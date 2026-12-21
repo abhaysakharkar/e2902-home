@@ -23,6 +23,8 @@ export function makePost(renderer, scene, camera, opt = {}) {
   gtao.updateGtaoMaterial({ radius: opt.aoRadius ?? 0.55, distanceExponent: 1.6, thickness: 1.2, scale: 1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
   gtao.blendIntensity = opt.aoStrength ?? 0.85;
+  // Only the flat itself gets ambient occlusion: the city, ground and sky far away would just pick up noise.
+  gtao.setSceneClipBox(new THREE.Box3(new THREE.Vector3(-1.5, -0.6, -1.5), new THREE.Vector3(15.8, 3.4, 11.6)));
   composer.addPass(gtao);
 
   let bloom = null;
