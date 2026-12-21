@@ -58,7 +58,8 @@ function aces(lin, exposure) {
 }
 // color: a THREE.Color holding the wanted on-screen colour (sRGB). Returns a linear Color to render.
 export function beforeToneMapping(color, exposure) {
-  const want = [color.r, color.g, color.b].map(THREE.SRGBToLinear);
+  const toLin = (c) => (c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4));
+  const want = [color.r, color.g, color.b].map(toLin);
   let x = want.slice();
   for (let i = 0; i < 60; i++) {
     const got = aces(x, exposure);
