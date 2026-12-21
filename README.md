@@ -122,12 +122,23 @@ The builder's and designer's original PDF drawings are not included in this repo
 | `js/materials.js` | The reveal map (paper → material sweep), the shader patch, ink lines, texture loading |
 | `js/build.js` | Walls, floors, doors, windows, furniture, and the city outside |
 | `js/main.js` | Renderer, lights, scroll → camera path, UI overlays |
+| `js/post.js` | The picture pipeline for all three pages: 4× antialiasing, ambient occlusion (GTAO), bloom, tone mapping |
+| `js/perf.js` | Keeps frames smooth: resolution and ambient occlusion adapt to the graphics, and sun shadows are only redrawn when something moves |
 | `css/style.css` | Page styling |
 | `assets/` | CC0 textures and sky from [Poly Haven](https://polyhaven.com) |
 
 To change the walk, edit `SHOTS` in `js/plan.js`. Each shot is a camera position, a look-at target and a field of view. `move` and `hold` set how much scrolling each part takes, and `stop` marks a room with a card.
 
 To check one camera pose, open `http://localhost:8643/?u=16`, where `u` is the shot index (16 is the kitchen).
+
+## Picture quality and speed
+
+- **Ambient occlusion:** soft shading where surfaces meet (room corners, under the sofa, round the bed), so furniture sits on the floor. On strong graphics it is on all the time. On modest laptops it fades in whenever the view stops moving, so scrolling and walking stay smooth and every pause shows the full-quality picture.
+- **Antialiasing:** 4× multisampling on all three pages, so edges, window frames and ink lines are clean.
+- **Smoothness:** the render resolution steps down a little if frames run slow and back up when there is headroom, never below one pixel per screen pixel. The scroll page draws nothing while it is still, and the sun's shadow map is redrawn only when a wall, door, piece of furniture or the sun moves.
+- **Materials:** walls read as smooth emulsion paint, and the walnut veneer scan is graded to real walnut (the original scan was grey).
+
+`?u=` and `window.__walk` (scroll), `window.__walk3d` (walk) and `window.__studio` expose `post` for checking: for example `__walk.post.setAOMode('always' | 'still' | 'off')`.
 
 ## Stack
 
