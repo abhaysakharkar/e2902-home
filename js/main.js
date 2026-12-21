@@ -383,4 +383,4 @@ if (qu !== null) {
     requestAnimationFrame(() => (lenis ? lenis.scrollTo(lo * trackLen(), { immediate: true }) : scrollTo(0, lo * trackLen())));
   })(manager.onLoad);
 }
-window.__walk = { setT: (t) => (lenis ? lenis.scrollTo(t * trackLen(), { immediate: true }) : scrollTo(0, t * trackLen())), tToU: (t) => tToU(t), get u() { return uNow; }, camera, renderer, scene };
+window.__walk = { setT: (t) => (lenis ? lenis.scrollTo(t * trackLen(), { immediate: true }) : scrollTo(0, t * trackLen())), tToU: (t) => tToU(t), get u() { return uNow; }, camera, renderer, scene, post };
