@@ -653,4 +653,4 @@ addEventListener('resize', () => {
 renderer.compile(scene, camera);
 document.body.classList.add('ready');
 renderer.setAnimationLoop(frame);   // (setAnimationLoop also drives VR/AR frames)
-window.__walk3d = { player, teleport, camera, renderer, scene, free, setRoomLayout, home, tools, xr };
+window.__walk3d = { player, teleport, camera, renderer, scene, free, setRoomLayout, home, tools, xr, post };

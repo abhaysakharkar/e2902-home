@@ -958,4 +958,4 @@ renderer.compile(A.scene, camera);
 document.body.classList.add('ready');
 requestAnimationFrame(frame);
 setTimeout(renderThumbs, 400);
-window.__studio = { tools, get W() { return W; }, A, get B() { return B; }, setTime, setDate, enterCompare, exitCompare, camera, controls, pick, clusterOf, renderThumbs, computeHours };
+window.__studio = { post, tools, get W() { return W; }, A, get B() { return B; }, setTime, setDate, enterCompare, exitCompare, camera, controls, pick, clusterOf, renderThumbs, computeHours };
