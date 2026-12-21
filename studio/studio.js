@@ -9,6 +9,7 @@ import { OUTLINE, ROOMS, LAYOUTS, WALLS, OPENINGS, H, CEIL } from '../js/plan.js
 import { U } from '../js/materials.js';
 import { buildHome } from '../js/build.js';
 import { makeProcLibrary } from '../walk/proctex.js';
+import { adaptiveResolution } from '../js/perf.js';
 import { applyChoices, choose, loadChoices, LETTERS } from '../js/layouts.js';
 import { SWATCHES, BY_ID, SLOTS, PRESETS, swatchTextures, applySwatch } from './swatches.js';
 import { createTools } from '../js/tools.js';
@@ -574,19 +575,30 @@ function buildTags() {
 }
 const v3 = new THREE.Vector3();
 const hourLabels = $('#hourLabels');
+// Screen boxes of the panels, so floating labels never sit on top of them.
+const PANELS = ['.left', '.daylight', '.tools', '.palette', '.tl-card'];
+function panelBoxes() {
+  return PANELS.map((q) => document.querySelector(q)).filter(Boolean).map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+}
+const underPanel = (boxes, x, y, pad = 6) => boxes.some((r) => x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad);
 function placeOverlays() {
+  const boxes = document.body.classList.contains('clean') ? [] : panelBoxes();
   // Hour labels along the sun path.
   let html = '';
   if (!comparing && !document.body.classList.contains('clean') && W.beads) for (const [h, p] of W.beads) {
     v3.copy(p).project(camera);
     if (v3.z > 1) continue;
-    html += `<span style="transform:translate(${(v3.x * 0.5 + 0.5) * innerWidth}px,${(-v3.y * 0.5 + 0.5) * innerHeight - 14}px) translate(-50%,-100%)">${h}</span>`;
+    const x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight - 14;
+    if (underPanel(boxes, x, y - 8)) continue;
+    html += `<span style="transform:translate(${x}px,${y}px) translate(-50%,-100%)">${h}</span>`;
   }
   if (hourLabels._h !== html) { hourLabels.innerHTML = html; hourLabels._h = html; }
   if (comparing) return;
   const tags = [...tagsEl.children];
   const Wd = innerWidth, n = tags.length;
-  const left = Wd < 900 ? 16 : 360, right = Wd < 900 ? Wd - 16 : Wd - 300;
+  // Tags share the top row with the toolbar: keep them between the left panel and the toolbar.
+  const bar = $('.tools').getBoundingClientRect();
+  const left = Wd < 900 ? 16 : 360, right = Wd < 900 ? Wd - 16 : Math.min(Wd - 300, bar.left - 12);
   let lines = '';
   tags.forEach((t, i) => {
     const s = SLOTS.find((x) => x.key === t.dataset.k);
@@ -938,11 +950,13 @@ queueHours();
 last = snapshot();
 syncUndoButtons();
 
-function frame() {
+const res = adaptiveResolution(renderer, { onChange: (r) => { composer.setPixelRatio(r); resize(); } });
+function frame(time) {
   controls.update();
   tools.update();
   render();
   placeOverlays();
+  if (document.body.classList.contains('recording')) res.skip(); else res.drawn(time);   // keep a recording's size steady
   requestAnimationFrame(frame);
 }
 renderer.compile(A.scene, camera);

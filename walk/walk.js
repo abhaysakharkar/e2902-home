@@ -9,6 +9,7 @@ import { applyChoices, choose, loadChoices, LETTERS } from '../js/layouts.js';
 import { U } from '../js/materials.js';
 import { buildHome, buildWorld } from '../js/build.js';
 import { makeProcLibrary } from './proctex.js';
+import { adaptiveResolution } from '../js/perf.js';
 import { createTools } from '../js/tools.js';
 import { loadDesign, applyDesign, onDesignChange, saveDesign, objKey, loadCustoms } from '../js/design.js';
 import { createArrange, furnitureRoot } from '../js/arrange.js';
@@ -218,7 +219,12 @@ const free = (x, z) => !isBlocked(x, z) && RING.every(([dx, dz]) => !isBlocked(x
 const EYE = 1.6;
 const player = { x: 3.1, z: 8.6, yaw: 0, pitch: 0, vx: 0, vz: 0, bob: 0 };
 const stops = SHOTS.filter((s) => s.stop);
+// A room picked from the list or with 1–8 may drop you just outside its own floor (the scroll page's
+// camera spots look into a room from its doorway). Until you walk off, that room is the one shown.
+let roomPin = null;
+function goRoom(s) { teleport(s.pos[0], s.pos[2], s.look[0], s.look[2]); roomPin = { key: s.stop, x: player.x, z: player.z }; }
 function teleport(x, z, lookX, lookZ) {
+  roomPin = null;
   if (!free(x, z)) {
     // Nudge to the nearest free spot.
     for (let r = 0.04; r < 1.2; r += 0.04) for (let a = 0; a < 6.28; a += 0.4) if (free(x + Math.cos(a) * r, z + Math.sin(a) * r)) { x += Math.cos(a) * r; z += Math.sin(a) * r; r = 9; break; }
@@ -256,7 +262,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') tools.open('tape');
   if (e.code === 'KeyF' && layKey) setRoomLayout(layKey, ((loadChoices()[layKey] | 0) + 1) % 3);
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= stops.length) { const s = stops[n - 1]; teleport(s.pos[0], s.pos[2], s.look[0], s.look[2]); }
+  if (n >= 1 && n <= stops.length) goRoom(stops[n - 1]);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -340,7 +346,7 @@ const roomList = $('#rooms');
 stops.forEach((s, n) => {
   const b = document.createElement('button');
   b.innerHTML = `<i>${n + 1}</i>${ROOMS.find((r) => r.key === s.stop).name}`;
-  b.addEventListener('click', () => teleport(s.pos[0], s.pos[2], s.look[0], s.look[2]));
+  b.addEventListener('click', () => goRoom(s));
   roomList.appendChild(b);
 });
 
@@ -394,6 +400,10 @@ mapC.addEventListener('click', (e) => {
 const roomEl = $('#room');
 let lastRoom = '';
 function roomAt(x, z) {
+  if (roomPin) {
+    if (Math.hypot(x - roomPin.x, z - roomPin.z) < 0.6) { const r = ROOMS.find((q) => q.key === roomPin.key); return { name: r.name, key: r.key }; }
+    roomPin = null;
+  }
   for (const r of ROOMS) for (const [a, b, c, d] of r.rects) if (x >= a && x <= c && z >= b && z <= d) {
     if (r.key === 'kitchen' && x > 7.96) return { name: 'Utility', key: 'kitchen' };
     if (r.key === 'dining' && x > 9.0 && z < 5.55) return { name: 'Passage', key: null };
@@ -633,7 +643,9 @@ function frame(time, xrFrame) {
   drawMap();
   tools.update();
   composer.render();
+  res.drawn(time);
 }
+const res = adaptiveResolution(renderer, { onChange: (r) => { composer.setPixelRatio(r); composer.setSize(innerWidth, innerHeight); } });
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);

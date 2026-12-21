@@ -191,9 +191,9 @@ export function makeLibrary(manager, renderer) {
     const rep = 1 / tile;
     const c = (tx) => { const x = tx.clone(); x.repeat.set(rep, rep); x.needsUpdate = true; return x; };
     const arm = c(t.arm);
-    const { normalScale, noMap, ...rest } = params;
+    const { normalScale, noMap, noAO, img, ...rest } = { ...params, ...(params.img || {}) };
     const m = new THREE.MeshStandardMaterial({
-      map: noMap ? null : c(t.diff), normalMap: c(t.nor), roughnessMap: arm, metalnessMap: arm, aoMap: arm,
+      map: noMap ? null : c(t.diff), normalMap: c(t.nor), roughnessMap: arm, metalnessMap: arm, aoMap: noAO ? null : arm,
       metalness: 0, roughness: 1, envMapIntensity: 0.75, ...rest,
     });
     if (normalScale !== undefined) m.normalScale.set(normalScale, normalScale);

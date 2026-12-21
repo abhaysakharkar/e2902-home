@@ -5,6 +5,7 @@ import { applyChoices, choose, loadChoices, LETTERS } from './layouts.js';
 import { RevealMap, U, makeLibrary, reveal } from './materials.js';
 import { buildHome, buildWorld } from './build.js';
 import { loadDesign, applyDesign, onDesignChange } from './design.js';
+import { adaptiveResolution } from './perf.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -27,6 +28,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// The sun never moves here, so its shadow map is redrawn only when something that casts a shadow changes
+// (walls rising, the door, a furniture layout). Frames are only drawn when the view changes.
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+let dirty = true;
+const redraw = () => { dirty = true; renderer.shadowMap.needsUpdate = true; };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xefebe2);
@@ -44,7 +51,7 @@ const home = buildHome(scene, lib);
 const world = buildWorld(scene, lib, home.M);
 applyChoices(home);
 applyDesign(home, loadDesign());   // materials and moved furniture from the studio
-onDesignChange(() => { applyChoices(home); applyDesign(home, loadDesign()); });
+onDesignChange(() => { applyChoices(home); applyDesign(home, loadDesign()); redraw(); });
 
 // Furniture ink lines are skipped once their room is fully revealed.
 scene.updateMatrixWorld(true);
@@ -65,6 +72,7 @@ new RGBELoader(manager).load('assets/sky/qwantani_late_afternoon_puresky_1k.hdr'
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();
+  dirty = true;
 });
 
 // Late afternoon sun from the west-north-west, coming in through the north glazing.
@@ -142,6 +150,7 @@ function tToU(t) {
 const roomStop = ROOMS.map((r) => SHOTS.findIndex((s) => s.stop === r.key));
 const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3(), tmpU = new THREE.Vector3();
 
+let shadowKey = '';
 function applyU(u) {
   const k = u / (N - 1);
   posCurve.getPoint(k, tmpP);
@@ -180,6 +189,8 @@ function applyU(u) {
   const d = home.doors.main;
   const o = smooth(1.55, 2.6, u);
   d.piv.rotation.y = lerp(d.angClosed, d.angOpen, o);
+  const key = cut.toFixed(4) + '|' + o.toFixed(4);
+  if (key !== shadowKey) { shadowKey = key; renderer.shadowMap.needsUpdate = true; }
 
   const inside = camera.position.y < CEIL - 0.03;
   home.ceilGroup.visible = inside;
@@ -236,7 +247,7 @@ function fillLayouts(k) {
   const el = card.querySelector('.card__lay');
   const cur = loadChoices()[k] | 0;
   el.innerHTML = `<span>Layout</span>` + LAYOUTS[k].map((label, i) => `<button class="${i === cur ? 'on' : ''}" data-i="${i}" title="${label}"><i>${LETTERS[i]}</i>${label}</button>`).join('');
-  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { choose(home, k, +b.dataset.i); fillLayouts(k); }));
+  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { choose(home, k, +b.dataset.i); fillLayouts(k); redraw(); }));
 }
 
 let lenis;
@@ -304,6 +315,7 @@ function readT() { return clamp((lenis ? lenis.scroll : scrollY) / trackLen()); 
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
+  redraw();
   camera.aspect = innerWidth / innerHeight;
   layout();
   buildRuler();
@@ -311,13 +323,20 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+const res = adaptiveResolution(renderer, { onChange: redraw });
+let tDrawn = -1;
 function frame(time) {
   lenis && lenis.raf(time);
   tNow = readT();
-  uNow = tToU(tNow);
-  applyU(uNow);
-  ui(tNow, uNow);
-  renderer.render(scene, camera);
+  // Nothing moves unless the page scrolls, so a still page costs nothing to keep open.
+  if (dirty || Math.abs(tNow - tDrawn) > 1e-7) {
+    uNow = tToU(tNow);
+    applyU(uNow);
+    ui(tNow, uNow);
+    renderer.render(scene, camera);
+    res.drawn(time);
+    tDrawn = tNow; dirty = false;
+  } else res.skip();
   requestAnimationFrame(frame);
 }
 

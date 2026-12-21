@@ -166,7 +166,7 @@ export function makeProcLibrary(renderer) {
     const t = set(name);
     const rep = 1 / tile;
     const c = (tx) => { const x = tx.clone(); x.repeat.set(rep, rep); x.needsUpdate = true; return x; };
-    const { normalScale, noMap, roughness, ...rest } = params;
+    const { normalScale, noMap, roughness, img, noAO, ...rest } = params;   // img: settings for the photo scans only
     const m = new THREE.MeshStandardMaterial({
       map: noMap ? null : c(t.map),
       bumpMap: t.bump ? c(t.bump) : null,
