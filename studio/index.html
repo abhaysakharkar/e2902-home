@@ -126,7 +126,12 @@
     .tl-card.studio { right: 16px; bottom: 16px; max-height: 42vh; }
     body.clean .tl-card { opacity: 0; pointer-events: none; }
     @media (max-width: 1100px) { .tl-card.studio { bottom: auto; top: 60px; right: 240px; } }
-    @media (max-width: 760px) { .tl-card.studio { top: 150px; right: 12px; } }
+    /* Phones: the tools card sits in its own row under the toolbar, and the sun panel below it keeps to the essentials. */
+    @media (max-width: 760px) {
+      .tl-card.studio { top: 52px; right: 12px; left: 12px; }
+      .daylight { top: 102px !important; }
+      .daylight .suninfo, .daylight .hours, .daylight .chips { display: none; }
+    }
     /* real sun */
     .daylight { max-height: calc(100vh - 80px); overflow-y: auto; scrollbar-width: none; }
     .dates { display: grid; gap: 6px; margin-bottom: 8px; }

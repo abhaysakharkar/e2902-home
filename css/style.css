@@ -182,6 +182,10 @@ a { color: inherit; }
   .topnav .pill:not(:last-child) { display: none; }
   .hint { bottom: auto; top: 40vh; display: none; }
 }
+/* Short phones: the lede would run over the drawing, so the title says it alone. */
+@media (max-aspect-ratio: 85/100) and (max-height: 760px) {
+  .hero__lede { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .spot::after, .hint__line b { animation: none; }
 }
