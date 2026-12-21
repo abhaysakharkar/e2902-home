@@ -48,7 +48,7 @@ function stage(scene) {
   scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(OUTLINE.map(([x, z]) => new THREE.Vector3(x, -0.26, z))), new THREE.LineBasicMaterial({ color: 0xc9995a })));
   const c = document.createElement('canvas'); c.width = 2048; c.height = 160;
   const cx = c.getContext('2d'); cx.fillStyle = 'rgba(201,153,90,0.85)'; cx.font = '500 92px Geist, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillText('E2-902  ·  PALLADIO KHARADI CENTRAL II', 1024, 84);
+  cx.fillText('CUSTOMISED LAYOUT  ·  3 BHK', 1024, 84);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const label = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.375), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
   label.position.set(6.4, -0.8, 10.102); scene.add(label);
@@ -829,7 +829,7 @@ canvasEl.addEventListener('pointerleave', () => tip.classList.remove('on'));
 $('#bShot').addEventListener('click', () => {
   render();
   const a = document.createElement('a');
-  a.href = renderer.domElement.toDataURL('image/png'); a.download = comparing ? 'e2902-compare.png' : 'e2902-mood.png'; a.click();
+  a.href = renderer.domElement.toDataURL('image/png'); a.download = comparing ? 'home-compare.png' : 'home-mood.png'; a.click();
 });
 $('#bLink').addEventListener('click', async () => {
   writeHash();
@@ -851,7 +851,7 @@ $('#bRec').addEventListener('click', () => {
   const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
   const chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); a.download = 'e2902-orbit.webm'; a.click(); document.body.classList.remove('recording'); };
+  rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); a.download = 'home-orbit.webm'; a.click(); document.body.classList.remove('recording'); };
   document.body.classList.add('recording', 'clean');
   controls.autoRotate = true; controls.autoRotateSpeed = 7.5;
   rec.start();

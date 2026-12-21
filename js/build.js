@@ -763,7 +763,7 @@ export function buildHome(scene, lib, opt = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Outside: the tower we live in, the city of Kharadi below, hills on the horizon.
+// Outside: the tower we live in, the city below, hills on the horizon.
 // ---------------------------------------------------------------------------
 export function buildWorld(scene, lib, M) {
   const PIv = Math.PI;

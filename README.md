@@ -1,6 +1,6 @@
-# E2-902 · Home
+# Home
 
-A scroll-driven walk through flat E2-902 at Palladio Kharadi Central II, Pune. The page opens on the floor plan. When you scroll, the walls rise out of the drawing and the camera walks through eight rooms. Each room stays a line drawing until you get there, then the real materials sweep across it. At the end the camera rises back up to a full-colour plan.
+A scroll-driven walk through our flat. The page opens on the floor plan. When you scroll, the walls rise out of the drawing and the camera walks through eight rooms. Each room stays a line drawing until you get there, then the real materials sweep across it. At the end the camera rises back up to a full-colour plan.
 
 **Live:** https://abhaysakharkar.github.io/e2902-home/
 
@@ -55,7 +55,7 @@ WebXR only runs on secure (https) pages. The published site is https, so on a Qu
 
 ## Real sun and compare
 
-**Real sun** (`js/sun.js`): NOAA solar-position equations for Kharadi (18.55° N, 73.95° E, IST). North comes from the compass on the builder's drawings: 26.3° clockwise from the top of the sheet, so the sky deck faces roughly north-north-west.
+**Real sun** (`js/sun.js`): NOAA solar-position equations for the city (latitude and longitude rounded to the city on purpose), in IST. North comes from the compass on the builder's drawings: 26.3° clockwise from the top of the sheet, so the sky deck faces roughly north-north-west.
 - **Studio:**
   - a date picker with solstice/equinox chips, live sunrise and sunset times, and the sun's height and direction;
   - the day's sun path drawn as a dotted arc with hour labels, and a sun handle you can drag along it;
@@ -110,7 +110,7 @@ Then open http://localhost:8643, http://localhost:8643/walk/ or http://localhost
 
 The builder's and designer's original PDF drawings are not included in this repository; the measurements taken from them are in `js/plan.js` and `js/electrical-data.js`.
 
-- **Walls, doors and windows**: traced from the vector fills in the builder's dimension drawing (E2-02). The scale is 1.12 pt to the inch, so the model is the drawing at true size (about 14.2 × 10.1 m).
+- **Walls, doors and windows**: traced from the vector fills in the builder's dimension drawing. The scale is 1.12 pt to the inch, so the model is the drawing at true size (about 14.2 × 10.1 m).
 - **Kitchen and furniture**: from the customised layout (drawing no. 1, 06 Jan 2026) and the kitchen option 1 drawing. The store is merged into a U-shaped kitchen and the lobby opening is closed.
 - **The five change notes** show up as numbered red markers in the kitchen and living room, and are listed in the closing section.
 

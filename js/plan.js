@@ -1,6 +1,6 @@
-// E2-902 · Palladio Kharadi Central II
+// The flat, from the builder's drawings (project, place and flat number are left out on purpose).
 // Every coordinate here is in metres, measured from the builder's vector drawing
-// "PKC-II- E2-02 DIMENSION Model.pdf" (1.12 pt = 1 inch). Plan x → world x, plan y → world z.
+// dimension drawing (1.12 pt = 1 inch). Plan x → world x, plan y → world z.
 // North is up on the sheet, so -z is north.
 
 export const H = 2.86;        // wall height (floor to ceiling slab)
@@ -127,9 +127,9 @@ export const FILES = {
     facts:["10'-8\" × 13'", "9' sliding door", 'Note 5 · robot dock point at 1 ft'],
   },
   deck: {
-    no:'04', title:'Sky deck', time:'Ninth floor · north',
-    text:'A 17\'-7" deck shared by the living room and the parent\'s bedroom. Swing bench, two lounge chairs and a view over Kharadi.',
-    facts:["17'-7\" × 7'-5\"", 'Glass railing', 'Level 9'],
+    no:'04', title:'Sky deck', time:'Faces north',
+    text:'A 17\'-7" deck shared by the living room and the parent\'s bedroom. Swing bench, two lounge chairs and a view over the city.',
+    facts:["17'-7\" × 7'-5\"", 'Glass railing', 'City view'],
   },
   dining: {
     no:'05', title:'Dining', time:'Between kitchen and passage',

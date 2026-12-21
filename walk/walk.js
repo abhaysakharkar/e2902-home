@@ -95,7 +95,7 @@ const MOODS = {
 };
 MOODS.night = { sunCol: 0x8fa3d6, sunI: 0.35, top: 0x05070f, mid: 0x0d1428, hor: 0x23243a, sunGlow: 0x000000,
   hemiSky: 0x2a3150, hemiGnd: 0x120e0a, hemiI: 0.18, env: 0.15, exp: 0.95, lamps: 1, glow: 2.6, city: 1.4, fog: 0x15182a };
-// The real sun over Kharadi: date + clock time. The two palettes above are blended by how high the sun is.
+// The real sun over the flat: date + clock time. The two palettes above are blended by how high the sun is.
 const sunState = { date: today(), time: 17.5 };
 { const s = solar(sunState.date, 12); sunState.time = Math.round((s.sunset - 0.6) * 4) / 4; }   // golden hour today
 let lightsOn = true;
@@ -633,7 +633,7 @@ function frame(time, xrFrame) {
   if (top) { camera.position.set(7.1, 17, 5.2); camera.rotation.set(-Math.PI / 2, 0, 0); }
 
   const rn = roomAt(player.x, player.z);
-  if (rn.name !== lastRoom) { roomEl.textContent = rn.name || 'E2-902'; roomEl.classList.remove('pop'); void roomEl.offsetWidth; roomEl.classList.add('pop'); lastRoom = rn.name; }
+  if (rn.name !== lastRoom) { roomEl.textContent = rn.name || 'Home'; roomEl.classList.remove('pop'); void roomEl.offsetWidth; roomEl.classList.add('pop'); lastRoom = rn.name; }
   if (rn.key !== layKey) showLayouts(rn.key);
   drawMap();
   tools.update();
