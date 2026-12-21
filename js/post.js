@@ -35,8 +35,29 @@ export function makePost(renderer, scene, camera, opt = {}) {
   }
   composer.addPass(new OutputPass());
 
+  // Ambient occlusion modes:
+  //   always: every frame (fast graphics).
+  //   still:  only once the view has stopped moving, faded in over a few frames. Moving frames stay
+  //           smooth on modest laptops, and every pause shows the full-quality picture.
+  const strength = gtao.blendIntensity;
+  let mode = opt.aoMode || 'always', still = 0, fade = 1;
+  const lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4();
   return {
     composer, gtao, bloom, renderPass,
+    get aoMode() { return mode; },
+    setAOMode(m) { mode = m; still = 0; fade = m === 'always' ? 1 : 0; },
+    // Call once per frame before render(). Returns { moving, refining }: refining means the AO is
+    // fading in on a still view, so a few more frames are wanted (and they shouldn't count as slow).
+    update(cam = camera) {
+      const moving = !cam.matrixWorld.equals(lastView) || !cam.projectionMatrix.equals(lastProj);
+      lastView.copy(cam.matrixWorld); lastProj.copy(cam.projectionMatrix);
+      if (mode === 'always') { gtao.enabled = true; gtao.blendIntensity = strength; return { moving, refining: false }; }
+      if (mode === 'off' || moving) { still = 0; fade = 0; gtao.enabled = false; return { moving, refining: false }; }
+      if (++still < 4) { gtao.enabled = false; return { moving, refining: mode === 'still' }; }   // wait for the scroll to settle
+      fade = Math.min(1, fade + 0.17);
+      gtao.enabled = true; gtao.blendIntensity = strength * fade * fade * (3 - 2 * fade);
+      return { moving, refining: fade < 1 };
+    },
     render() { composer.render(); },
     setScene(s) { renderPass.scene = s; gtao.scene = s; },
     setAO(on) { gtao.enabled = on; },

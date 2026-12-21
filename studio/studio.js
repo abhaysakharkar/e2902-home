@@ -944,13 +944,14 @@ queueHours();
 last = snapshot();
 syncUndoButtons();
 
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => resize() });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => resize(), degrade: [() => post.setAOMode('still')] });
 function frame(time) {
   controls.update();
   tools.update();
+  const q = post.update();
   render();
   placeOverlays();
-  if (document.body.classList.contains('recording')) res.skip(); else res.drawn(time);   // keep a recording's size steady
+  if (document.body.classList.contains('recording') || !q.moving) res.skip(); else res.drawn(time);   // keep a recording's size steady
   requestAnimationFrame(frame);
 }
 renderer.compile(A.scene, camera);

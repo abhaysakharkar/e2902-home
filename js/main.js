@@ -325,21 +325,23 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => { post.resize(); redraw(); } });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => { post.resize(); redraw(); }, degrade: [() => post.setAOMode('still')] });
 const shadows = shadowWatcher(renderer, scene);
-let tDrawn = -1;
+let tDrawn = -1, refining = false;
 function frame(time) {
   lenis && lenis.raf(time);
   tNow = readT();
   // Nothing moves unless the page scrolls, so a still page costs nothing to keep open.
   uNow = tToU(tNow);
-  const draw = dirty || shadows.pending || Math.abs(tNow - tDrawn) > 1e-7;
+  let draw = dirty || shadows.pending || refining || Math.abs(tNow - tDrawn) > 1e-7;
   if (draw) applyU(uNow);
   ui(tNow, uNow);   // cheap, and keeps the overlays right while the intro animations run
   if (draw) {
     shadows.check();
+    const q = post.update();
+    refining = q.refining || (q.moving && post.aoMode === 'still');   // keep going until the AO has faded in
     post.render();
-    res.drawn(time);
+    if (q.moving) res.drawn(time); else res.skip();   // only frames in motion say how fast the machine is
     tDrawn = tNow; dirty = false;
   } else res.skip();
   requestAnimationFrame(frame);

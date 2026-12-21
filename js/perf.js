@@ -1,7 +1,10 @@
 // Keeps the frame rate smooth on modest laptops (integrated graphics) by lowering the
 // render resolution a step at a time when frames run slow, and raising it again when
 // there is plenty of headroom. Only frames that were actually drawn back to back count.
-export function adaptiveResolution(renderer, { max, min = 0.85, onChange } = {}) {
+// degrade: cheaper settings to try, in order, before the resolution drops (for example ambient
+// occlusion only on still views).
+export function adaptiveResolution(renderer, { max, min = 0.85, onChange, degrade = [] } = {}) {
+  degrade = degrade.slice();
   let top = max ?? renderer.getPixelRatio();
   let ratio = renderer.getPixelRatio();
   const times = [];
@@ -21,6 +24,7 @@ export function adaptiveResolution(renderer, { max, min = 0.85, onChange } = {})
       const med = times.sort((a, b) => a - b)[times.length >> 1];
       times.length = 0;
       let next = ratio;
+      if (med > 30 && degrade.length) { degrade.shift()(); calm = 0; return; }
       if (med > 30 && ratio > min) { top = ratio - 0.25; next = Math.max(min, top); calm = 0; }   // a level that ran slow isn't tried again
       else if (med < 17.5 && ratio < top && ++calm >= 4) { next = Math.min(top, ratio + 0.25); calm = 0; }
       if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); onChange && onChange(ratio); }
