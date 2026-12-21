@@ -20,6 +20,16 @@ export const U = {
   uLineFade: { value: 0 },
 };
 
+// Paper, gold and ink are given as on-screen colours. A page that tone-maps after rendering (through
+// js/post.js) passes a function that turns an on-screen colour into the value to render.
+const PAPER = U.uPaper.value.clone(), GOLD = U.uGold.value.clone();
+let screenColor = (c) => c;
+export function setScreenColorMapping(fn) {
+  screenColor = fn;
+  U.uPaper.value.copy(fn(PAPER.clone()));
+  U.uGold.value.copy(fn(GOLD.clone()));
+}
+
 export class RevealMap {
   constructor() {
     this.w = Math.round(SIZE.x / RES);
@@ -150,7 +160,7 @@ export function reveal(mat, opt = {}) {
 // Ink lines: the drawing. They fade out where the room has been revealed.
 export function lineMaterial(color, opacity) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } },
+    uniforms: { ...U, uColor: { value: screenColor(new THREE.Color(color)) }, uOpacity: { value: opacity } },
     vertexShader: `varying vec3 vRW;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vRW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: MASK_GLSL + `uniform vec3 uColor; uniform float uOpacity; uniform float uLineFade;

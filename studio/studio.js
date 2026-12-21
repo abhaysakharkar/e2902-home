@@ -1,15 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OUTLINE, ROOMS, LAYOUTS, WALLS, OPENINGS, H, CEIL } from '../js/plan.js';
 import { U } from '../js/materials.js';
 import { buildHome } from '../js/build.js';
 import { makeProcLibrary } from '../walk/proctex.js';
 import { adaptiveResolution } from '../js/perf.js';
+import { makePost } from '../js/post.js';
 import { applyChoices, choose, loadChoices, LETTERS } from '../js/layouts.js';
 import { SWATCHES, BY_ID, SLOTS, PRESETS, swatchTextures, applySwatch } from './swatches.js';
 import { createTools } from '../js/tools.js';
@@ -225,11 +222,8 @@ let W = A;                 // the world the panels edit
 let comparing = false;
 
 // ------------------------------------------------------------------ post (single view)
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(A.scene, camera);
-composer.addPass(renderPass);
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.93));
-composer.addPass(new OutputPass());
+const post = makePost(renderer, A.scene, camera, { bloom: [0.35, 0.5, 0.93], aoRadius: 0.5, aoStrength: 0.85 });
+const composer = post.composer;
 
 // ------------------------------------------------------------------ camera
 const controls = new OrbitControls(camera, canvasEl);   // registered after our own pointerdown (see below)
@@ -898,14 +892,14 @@ addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------------ render
 function resize() {
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); post.resize();
   camera.aspect = (comparing ? innerWidth / 2 : innerWidth) / innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 function render() {
   if (!comparing) {
     renderer.setScissorTest(false);
-    renderPass.scene = A.scene;
+    post.setScene(A.scene);
     renderer.toneMappingExposure = A.exposure;
     composer.render();
     return;
@@ -950,7 +944,7 @@ queueHours();
 last = snapshot();
 syncUndoButtons();
 
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: (r) => { composer.setPixelRatio(r); resize(); } });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => resize() });
 function frame(time) {
   controls.update();
   tools.update();

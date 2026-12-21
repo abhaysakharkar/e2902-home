@@ -1,15 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { WALLS, OUTLINE, ROOMS, SHOTS, LAYOUTS, H, CEIL } from '../js/plan.js';
 import { applyChoices, choose, loadChoices, LETTERS } from '../js/layouts.js';
 import { U } from '../js/materials.js';
 import { buildHome, buildWorld } from '../js/build.js';
 import { makeProcLibrary } from './proctex.js';
 import { adaptiveResolution, shadowWatcher } from '../js/perf.js';
+import { makePost } from '../js/post.js';
 import { createTools } from '../js/tools.js';
 import { loadDesign, applyDesign, onDesignChange, saveDesign, objKey, loadCustoms } from '../js/design.js';
 import { createArrange, furnitureRoot } from '../js/arrange.js';
@@ -145,12 +142,9 @@ function toggleDay() {
 }
 applyMood();
 
-// ------------------------------------------------------------------ post: a little bloom on lamps and the sun
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.5, 0.95);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
+// ------------------------------------------------------------------ post: antialiasing, ambient occlusion and a little bloom on lamps and the sun
+const post = makePost(renderer, scene, camera, { bloom: [0.32, 0.5, 0.95], aoRadius: 0.5, aoStrength: 0.85 });
+const composer = post.composer, bloom = post.bloom;
 
 // ------------------------------------------------------------------ collision grid
 // 4 cm cells over the flat. Blocked: outside the slab, inside a wall, or under furniture.
@@ -647,11 +641,11 @@ function frame(time, xrFrame) {
   composer.render();
   res.drawn(time);
 }
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: (r) => { composer.setPixelRatio(r); composer.setSize(innerWidth, innerHeight); } });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => post.resize() });
 const shadows = shadowWatcher(renderer, scene);
 
 addEventListener('resize', () => {
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); post.resize();
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); sizeMap();
 });
 

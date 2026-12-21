@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { SHOTS, ROOMS, LABELS, FILES, SPOTS, LAYOUTS, H, CUT, CEIL } from './plan.js';
 import { applyChoices, choose, loadChoices, LETTERS } from './layouts.js';
-import { RevealMap, U, makeLibrary, reveal } from './materials.js';
+import { RevealMap, U, makeLibrary, reveal, setScreenColorMapping } from './materials.js';
+import { makePost, beforeToneMapping } from './post.js';
 import { buildHome, buildWorld } from './build.js';
 import { loadDesign, applyDesign, onDesignChange } from './design.js';
 import { adaptiveResolution, shadowWatcher } from './perf.js';
@@ -17,9 +18,9 @@ const lerp = (a, b, k) => a + (b - a) * k;
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 scrollTo(0, 0);
 const canvas = $('#gl');
-const gl2 = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+const gl2 = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });   // js/post.js antialiases
 if (!gl2) { $('#nogl').hidden = false; $('#loader').remove(); throw new Error('WebGL2 unavailable'); }
-const renderer = new THREE.WebGLRenderer({ canvas, context: gl2, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, context: gl2 });
 const mobile = matchMedia('(max-width: 760px)').matches;
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
@@ -33,8 +34,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 let dirty = true;
 const redraw = () => { dirty = true; };
 
+// The picture is tone-mapped at the very end (js/post.js), so the paper, ink and page colours are fed in
+// already "un-tone-mapped" and still land on screen exactly as drawn.
+setScreenColorMapping((c) => beforeToneMapping(c, renderer.toneMappingExposure));
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xefebe2);
+scene.background = beforeToneMapping(new THREE.Color().setRGB(0xef / 255, 0xeb / 255, 0xe2 / 255, THREE.LinearSRGBColorSpace), renderer.toneMappingExposure);
 scene.fog = new THREE.Fog(0xd6d9d8, 160, 2200);
 const camera = new THREE.PerspectiveCamera(10, innerWidth / innerHeight, 0.04, 9000);
 
@@ -74,6 +78,8 @@ new RGBELoader(manager).load('assets/sky/qwantani_late_afternoon_puresky_1k.hdr'
 });
 
 // Late afternoon sun from the west-north-west, coming in through the north glazing.
+const post = makePost(renderer, scene, camera, { aoRadius: 0.5, aoStrength: 0.9 });
+
 const sun = new THREE.DirectionalLight(0xffd3a1, 3.4);
 sun.position.set(7.1 - 24, 11, 5 - 13);
 sun.target.position.set(7.1, 0, 5);
@@ -310,6 +316,7 @@ function readT() { return clamp((lenis ? lenis.scroll : scrollY) / trackLen()); 
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
+  post.resize();
   redraw();
   camera.aspect = innerWidth / innerHeight;
   layout();
@@ -318,7 +325,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: redraw });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: () => { post.resize(); redraw(); } });
 const shadows = shadowWatcher(renderer, scene);
 let tDrawn = -1;
 function frame(time) {
@@ -331,7 +338,7 @@ function frame(time) {
   ui(tNow, uNow);   // cheap, and keeps the overlays right while the intro animations run
   if (draw) {
     shadows.check();
-    renderer.render(scene, camera);
+    post.render();
     res.drawn(time);
     tDrawn = tNow; dirty = false;
   } else res.skip();
