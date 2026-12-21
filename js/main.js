@@ -5,7 +5,7 @@ import { applyChoices, choose, loadChoices, LETTERS } from './layouts.js';
 import { RevealMap, U, makeLibrary, reveal } from './materials.js';
 import { buildHome, buildWorld } from './build.js';
 import { loadDesign, applyDesign, onDesignChange } from './design.js';
-import { adaptiveResolution } from './perf.js';
+import { adaptiveResolution, shadowWatcher } from './perf.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -28,12 +28,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// The sun never moves here, so its shadow map is redrawn only when something that casts a shadow changes
-// (walls rising, the door, a furniture layout). Frames are only drawn when the view changes.
-renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.needsUpdate = true;
+// Frames are only drawn when the view changes, and the sun's shadow map only when something that casts
+// a shadow changes (walls rising, the door, a furniture layout). See js/perf.js.
 let dirty = true;
-const redraw = () => { dirty = true; renderer.shadowMap.needsUpdate = true; };
+const redraw = () => { dirty = true; };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xefebe2);
@@ -150,7 +148,6 @@ function tToU(t) {
 const roomStop = ROOMS.map((r) => SHOTS.findIndex((s) => s.stop === r.key));
 const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3(), tmpU = new THREE.Vector3();
 
-let shadowKey = '';
 function applyU(u) {
   const k = u / (N - 1);
   posCurve.getPoint(k, tmpP);
@@ -189,8 +186,6 @@ function applyU(u) {
   const d = home.doors.main;
   const o = smooth(1.55, 2.6, u);
   d.piv.rotation.y = lerp(d.angClosed, d.angOpen, o);
-  const key = cut.toFixed(4) + '|' + o.toFixed(4);
-  if (key !== shadowKey) { shadowKey = key; renderer.shadowMap.needsUpdate = true; }
 
   const inside = camera.position.y < CEIL - 0.03;
   home.ceilGroup.visible = inside;
@@ -323,17 +318,19 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const res = adaptiveResolution(renderer, { onChange: redraw });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: redraw });
+const shadows = shadowWatcher(renderer, scene);
 let tDrawn = -1;
 function frame(time) {
   lenis && lenis.raf(time);
   tNow = readT();
   // Nothing moves unless the page scrolls, so a still page costs nothing to keep open.
   uNow = tToU(tNow);
-  const draw = dirty || Math.abs(tNow - tDrawn) > 1e-7;
+  const draw = dirty || shadows.pending || Math.abs(tNow - tDrawn) > 1e-7;
   if (draw) applyU(uNow);
   ui(tNow, uNow);   // cheap, and keeps the overlays right while the intro animations run
   if (draw) {
+    shadows.check();
     renderer.render(scene, camera);
     res.drawn(time);
     tDrawn = tNow; dirty = false;

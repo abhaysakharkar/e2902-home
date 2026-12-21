@@ -27,3 +27,33 @@ export function adaptiveResolution(renderer, { max, min = 0.85, onChange } = {})
     },
   };
 }
+
+// Redraws the sun's shadow map only when something that casts a shadow has moved, turned, grown,
+// appeared or disappeared, or the sun itself moved. While things keep changing (walls rising, a
+// piece being dragged) it redraws every other frame; the frame after they stop always gets one.
+// Call check() just before rendering; `pending` says one more frame is needed to settle.
+export function shadowWatcher(renderer, scene) {
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  let sig = NaN, skipped = false;
+  const w = { pending: false, force() { sig = NaN; } };
+  w.check = () => {
+    scene.updateMatrixWorld();
+    let s = 0, n = 0;
+    scene.traverseVisible((o) => {
+      if (o.isLight && o.castShadow) {
+        const e = o.matrixWorld.elements, t = o.target ? o.target.matrixWorld.elements : e;
+        s += e[12] * 1.3 + e[13] * 1.7 + e[14] * 1.9 + t[12] * 2.3 + t[14] * 2.9 + o.intensity * 0.1; n++;
+      } else if (o.castShadow && (o.isMesh || o.isInstancedMesh)) {
+        const e = o.matrixWorld.elements;
+        n++;
+        s += (e[12] * 0.71 + e[13] * 0.37 + e[14] * 0.53 + e[0] * 0.29 + e[2] * 0.61 + e[5] * 0.43) * (1 + (n % 97) * 0.013);
+      }
+    });
+    s += n * 7.77;
+    if (s !== sig) { sig = s; w.pending = true; }
+    if (w.pending && !skipped) { renderer.shadowMap.needsUpdate = true; w.pending = false; skipped = true; }
+    else skipped = false;
+  };
+  return w;
+}

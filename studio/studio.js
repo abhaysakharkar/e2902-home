@@ -950,7 +950,7 @@ queueHours();
 last = snapshot();
 syncUndoButtons();
 
-const res = adaptiveResolution(renderer, { onChange: (r) => { composer.setPixelRatio(r); resize(); } });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: (r) => { composer.setPixelRatio(r); resize(); } });
 function frame(time) {
   controls.update();
   tools.update();

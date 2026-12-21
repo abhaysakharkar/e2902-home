@@ -9,7 +9,7 @@ import { applyChoices, choose, loadChoices, LETTERS } from '../js/layouts.js';
 import { U } from '../js/materials.js';
 import { buildHome, buildWorld } from '../js/build.js';
 import { makeProcLibrary } from './proctex.js';
-import { adaptiveResolution } from '../js/perf.js';
+import { adaptiveResolution, shadowWatcher } from '../js/perf.js';
 import { createTools } from '../js/tools.js';
 import { loadDesign, applyDesign, onDesignChange, saveDesign, objKey, loadCustoms } from '../js/design.js';
 import { createArrange, furnitureRoot } from '../js/arrange.js';
@@ -590,6 +590,7 @@ function frame(time, xrFrame) {
     const rn = roomAt(player.x, player.z);
     if (rn.key !== layKey) showLayouts(rn.key);
     tools.update();
+    shadows.check();
     renderer.render(scene, camera);
     return;
   }
@@ -642,10 +643,12 @@ function frame(time, xrFrame) {
   if (rn.key !== layKey) showLayouts(rn.key);
   drawMap();
   tools.update();
+  shadows.check();
   composer.render();
   res.drawn(time);
 }
-const res = adaptiveResolution(renderer, { onChange: (r) => { composer.setPixelRatio(r); composer.setSize(innerWidth, innerHeight); } });
+const res = adaptiveResolution(renderer, { min: Math.min(1, devicePixelRatio), onChange: (r) => { composer.setPixelRatio(r); composer.setSize(innerWidth, innerHeight); } });
+const shadows = shadowWatcher(renderer, scene);
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
